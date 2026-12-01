@@ -49,6 +49,12 @@ SigLevel = Required DatabaseOptional
 Server = https://decibillyjoel.github.io/cachyos-tweaks-and-tools/x86_64
 ```
 
+Then install the package:
+
+```
+sudo pacman -S cachyos-tweaks-and-tools
+```
+
 `performance-runtime-pm.service` hardcodes three PCI addresses from the author's machine. Check them with `lspci` before you enable the unit.
 
 ## Read before you install

@@ -25,6 +25,18 @@ The script reads sysfs only. It never captures video and never holds the camera 
 
 ## Install
 
+Add the repository first. See the top-level `README.md`.
+
+```sh
+sudo pacman -S cachyos-tweaks-and-tools
+systemctl --user daemon-reload
+systemctl --user enable --now cameractrls-restore-on-stream.service
+```
+
+The package installs the script to `/usr/bin/` and the unit to `/usr/lib/systemd/user/`. The unit stays disabled until you enable it.
+
+To install by hand instead:
+
 ```sh
 install -Dm755 cameractrls-restore-on-stream.py ~/.local/bin/cameractrls-restore-on-stream.py
 install -Dm644 cameractrls-restore-on-stream.service ~/.config/systemd/user/cameractrls-restore-on-stream.service

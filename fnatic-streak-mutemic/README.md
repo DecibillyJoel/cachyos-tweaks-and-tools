@@ -26,6 +26,18 @@ The daemon toggles on the rising edge only. It uses `select` with a 2 s timeout,
 
 ## Install
 
+Add the repository first. See the top-level `README.md`.
+
+```sh
+sudo pacman -S cachyos-tweaks-and-tools
+systemctl --user daemon-reload
+systemctl --user enable --now mutemic.service
+```
+
+The package installs `mutemic-listener` to `/usr/bin/`, the unit to `/usr/lib/systemd/user/`, and the udev rule to `/usr/lib/udev/rules.d/`.
+
+To install by hand instead:
+
 ```sh
 install -Dm755 mutemic-listener ~/.local/bin/mutemic-listener
 install -Dm644 mutemic.service ~/.config/systemd/user/mutemic.service

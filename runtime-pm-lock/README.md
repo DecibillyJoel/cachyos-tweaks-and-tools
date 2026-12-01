@@ -37,6 +37,18 @@ Change these for your own hardware. Run `lspci` and use the addresses you see. A
 
 ## Install
 
+Add the repository first. See the top-level `README.md`.
+
+```sh
+sudo pacman -S cachyos-tweaks-and-tools
+sudo systemctl daemon-reload
+sudo systemctl enable --now performance-runtime-pm.service
+```
+
+The package installs the unit to `/usr/lib/systemd/system/`. The unit hardcodes the PCI addresses `0000:02:00.0`, `0000:03:00.0` and `0000:04:00.0`. Change the unit for a different machine. Use a drop-in in `/etc/systemd/system/performance-runtime-pm.service.d/` so an upgrade does not overwrite it.
+
+To install by hand instead:
+
 ```sh
 sudo install -Dm644 performance-runtime-pm.service /etc/systemd/system/performance-runtime-pm.service
 sudo systemctl daemon-reload
@@ -57,8 +69,10 @@ The last two commands show `performance` and `on`.
 
 ```sh
 sudo systemctl disable --now performance-runtime-pm.service
-sudo rm /etc/systemd/system/performance-runtime-pm.service
+sudo pacman -R cachyos-tweaks-and-tools
 sudo systemctl daemon-reload
 ```
 
 The settings stay until the next boot.
+
+For a hand install, remove `/etc/systemd/system/performance-runtime-pm.service` instead of the package.

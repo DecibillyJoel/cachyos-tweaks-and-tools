@@ -67,8 +67,18 @@ AMD:
 
 ## Install
 
+Add the repository first. See the top-level `README.md`.
+
+```sh
+sudo pacman -S cachyos-tweaks-and-tools
+```
+
+The package installs `joescope` to `/usr/bin/`. It needs `gamescope`, `lspci` from `pciutils`, and `xdpyinfo` from `xorg-xdpyinfo`. The script is not tied to CachyOS despite the comment in the header.
+
+To install by hand instead:
+
 ```sh
 sudo install -Dm755 joescope /usr/local/bin/joescope
 ```
 
-`/usr/local/bin` must be on `PATH`. The script is not tied to CachyOS despite the comment in the header. It needs `gamescope`, `lspci` from `pciutils`, and `xdpyinfo` from `xorg-xdpyinfo`.
+`/usr/local/bin` must be on `PATH`.

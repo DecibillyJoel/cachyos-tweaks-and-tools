@@ -17,6 +17,16 @@ The ticket is refreshed while the shell is open and removed when the shell close
 
 ## Install
 
+Add the repository first. See the top-level `README.md`.
+
+```sh
+sudo pacman -S cachyos-tweaks-and-tools
+```
+
+The package installs `sudo-konsole-session` to `/usr/bin/` and the desktop entry to `/usr/share/applications/`. No `PATH` change is needed.
+
+To install by hand instead:
+
 ```sh
 install -Dm755 sudo-konsole-session ~/.local/bin/sudo-konsole-session
 install -Dm644 "Sudo Konsole Session.desktop" ~/.local/share/applications/"Sudo Konsole Session.desktop"
