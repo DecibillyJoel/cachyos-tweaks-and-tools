@@ -27,7 +27,7 @@ Everything after `--` goes to gamescope as the command to run. Without `--`, the
 
 | Flag | Source |
 | --- | --- |
-| `-W <width> -H <height>` | Output resolution from `xdpyinfo`, fallback 2560x1440. |
+| `-W <width> -H <height>` | The output size, from `kscreen-doctor` on Wayland or `xdpyinfo` on X11. |
 | `--adaptive-sync` | Always. |
 | `-r <fps>` | Only with `--fps-limit`. |
 | `-f` | Unless `--windowed`. |
@@ -62,7 +62,7 @@ AMD:
 - `PROTON_USE_NTSYNC`, `WINE_USE_NTSYNC`, `PROTON_NO_WM_DECORATION`, `WINE_NO_WM_DECORATION`, `PROTON_NVIDIA_LIBS` and `PROTON_NVIDIA_LIBS_NO_32BIT` are no longer read by current Proton. They are harmless and do nothing.
 - `__GL_MaxFramesAllowed=1` limits the NVIDIA driver to one frame in flight. It costs frames in most titles. Remove it if you see low GPU use.
 - `--fps-limit` without a value caps at 162. Pass a number for a different cap.
-- The script reads the output size with `xdpyinfo`, so it needs an X display. Under a pure Wayland session it falls back to 2560x1440.
+- The script reads the output size from the compositor. On Plasma Wayland it asks `kscreen-doctor`. On X11 it asks `xdpyinfo`. When neither answers, it passes no `-W` and no `-H`, so gamescope uses the window size instead of a guess.
 - The MangoHud overlay uses `MANGOHUD_CONFIG`, not the gamescope `--mangoapp` flag. The `--mangoapp` line is commented out in the script.
 
 ## Install
@@ -73,7 +73,7 @@ Add the repository first. See the top-level `README.md`.
 sudo pacman -S cachyos-tweaks-and-tools
 ```
 
-The package installs `joescope` to `/usr/bin/`. It needs `gamescope`, `lspci` from `pciutils`, and `xdpyinfo` from `xorg-xdpyinfo`. The script is not tied to CachyOS despite the comment in the header.
+The package installs `joescope` to `/usr/bin/`. It needs `gamescope` and `lspci` from `pciutils`. It reads the output size with `kscreen-doctor` from `plasma-workspace` on Wayland, or with `xdpyinfo` from `xorg-xdpyinfo` on X11. The script is not tied to CachyOS despite the comment in the header.
 
 To install by hand instead:
 

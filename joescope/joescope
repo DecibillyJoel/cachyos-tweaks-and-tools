@@ -74,23 +74,65 @@ elif lspci | grep -i 'vga\|3d' | grep -iq 'amd'; then
 fi
 
 # --- Display Detection ---
-DISPLAY_SIZE="$(xdpyinfo 2>/dev/null | awk '/dimensions:/ { print $2; exit }')"
-if [[ "$DISPLAY_SIZE" =~ ^[0-9]+x[0-9]+$ ]]; then
-    OUTPUT_WIDTH="${DISPLAY_SIZE%x*}"
-    OUTPUT_HEIGHT="${DISPLAY_SIZE#*x}"
-else
-    OUTPUT_WIDTH="2560"
-    OUTPUT_HEIGHT="1440"
+# kscreen-doctor reports every output and every mode, so this works on Plasma
+# Wayland without an X display. The current mode size is the physical size.
+wayland_output_size() {
+    command -v kscreen-doctor >/dev/null 2>&1 || return 1
+    command -v python3 >/dev/null 2>&1 || return 1
+    local json
+    json="$(kscreen-doctor -j 2>/dev/null)" || return 1
+    [ -n "$json" ] || return 1
+    python3 -c '
+import json, sys
+try:
+    data = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+best = None
+for out in data.get("outputs", []):
+    if not out.get("enabled") or not out.get("currentModeId"):
+        continue
+    for mode in out.get("modes", []):
+        if mode.get("id") != out["currentModeId"]:
+            continue
+        size = mode.get("size") or {}
+        width, height = size.get("width"), size.get("height")
+        if not width or not height:
+            continue
+        if best is None or width * height > best[0] * best[1]:
+            best = (width, height)
+if best is None:
+    sys.exit(1)
+print("%dx%d" % best)
+' <<<"$json"
+}
+
+DISPLAY_SIZE=""
+if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    DISPLAY_SIZE="$(wayland_output_size)"
+fi
+if [[ ! "$DISPLAY_SIZE" =~ ^[0-9]+x[0-9]+$ ]]; then
+    DISPLAY_SIZE="$(xdpyinfo 2>/dev/null | awk '/dimensions:/ { print $2; exit }')"
 fi
 
-LOW_WIDTH="$OUTPUT_WIDTH"
-LOW_HEIGHT="$OUTPUT_HEIGHT"
-if (( OUTPUT_WIDTH > 1920 || OUTPUT_HEIGHT > 1080 )); then
-    LOW_WIDTH="1920"
-    LOW_HEIGHT="1080"
-elif (( OUTPUT_WIDTH > 1280 || OUTPUT_HEIGHT > 720 )); then
-    LOW_WIDTH="1280"
-    LOW_HEIGHT="720"
+OUTPUT_WIDTH=""
+OUTPUT_HEIGHT=""
+LOW_WIDTH=""
+LOW_HEIGHT=""
+if [[ "$DISPLAY_SIZE" =~ ^([0-9]+)x([0-9]+)$ ]]; then
+    OUTPUT_WIDTH="${BASH_REMATCH[1]}"
+    OUTPUT_HEIGHT="${BASH_REMATCH[2]}"
+    LOW_WIDTH="$OUTPUT_WIDTH"
+    LOW_HEIGHT="$OUTPUT_HEIGHT"
+    if (( OUTPUT_WIDTH > 1920 || OUTPUT_HEIGHT > 1080 )); then
+        LOW_WIDTH="1920"
+        LOW_HEIGHT="1080"
+    elif (( OUTPUT_WIDTH > 1280 || OUTPUT_HEIGHT > 720 )); then
+        LOW_WIDTH="1280"
+        LOW_HEIGHT="720"
+    fi
+else
+    echo "joescope: could not detect the display size; gamescope will use the window size" >&2
 fi
 
 # --- Global Performance & Sync ---
@@ -118,7 +160,10 @@ fi
 export MANGOHUD_CONFIG="$(IFS=,; echo "${MANGOHUD_CONFIG_ITEMS[*]}")"
 
 # --- Gamescope (Resolution / Fullscreen / HUD Logic) ---
-GAMESCOPE_ARGS=( -W "$OUTPUT_WIDTH" -H "$OUTPUT_HEIGHT" --adaptive-sync )
+GAMESCOPE_ARGS=( --adaptive-sync )
+if [ -n "$OUTPUT_WIDTH" ] && [ -n "$OUTPUT_HEIGHT" ]; then
+    GAMESCOPE_ARGS=( -W "$OUTPUT_WIDTH" -H "$OUTPUT_HEIGHT" --adaptive-sync )
+fi
 
 if [ "$FPS_LIMIT" != "0" ]; then
     GAMESCOPE_ARGS+=( -r "$FPS_LIMIT" )
@@ -132,7 +177,7 @@ if [ "$BORDERLESS" = "1" ]; then
     GAMESCOPE_ARGS+=( -b )
 fi
 
-if [ "$LIMIT_RES" = "1" ] && { [ "$LOW_WIDTH" != "$OUTPUT_WIDTH" ] || [ "$LOW_HEIGHT" != "$OUTPUT_HEIGHT" ]; }; then
+if [ "$LIMIT_RES" = "1" ] && [ -n "$LOW_WIDTH" ] && [ "$LOW_WIDTH" != "$OUTPUT_WIDTH" ]; then
     GAMESCOPE_ARGS+=( -w "$LOW_WIDTH" -h "$LOW_HEIGHT" )
 fi
 
