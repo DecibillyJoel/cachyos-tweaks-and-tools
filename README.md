@@ -55,7 +55,7 @@ Then install the package:
 sudo pacman -S cachyos-tweaks-and-tools
 ```
 
-`performance-runtime-pm.service` hardcodes three PCI addresses from the author's machine. Check them with `lspci` before you enable the unit.
+`performance-runtime-pm.service` locks runtime power management for every PCI, NVMe and USB device. It raises idle power use. Read the unit README before you enable it.
 
 ## Read before you install
 
