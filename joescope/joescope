@@ -1,0 +1,168 @@
+#!/bin/bash
+# joescope: Universal CachyOS Gaming Optimizer
+
+# --- Argument Parsing ---
+HUD_DISABLE="0"         # Default: Show HUD (no_display=0)
+LIMIT_RES="0"           # Default: Use native output resolution
+FULLSCREEN="1"          # Default: Gamescope fullscreen
+BORDERLESS="0"          # Default: Do not force borderless window mode
+FPS_LIMIT="0"           # Default: No FPS limit
+COMPAT_32BIT="0"        # Default: Use standard driver env for modern 64-bit titles
+USE_WAYLAND="0"         # Default: Use the normal X11/Xwayland path inside gamescope
+ARGS=()
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -n|--no-hud)
+            HUD_DISABLE="1"
+            shift
+            ;;
+        -l|--low-res)
+            LIMIT_RES="1"
+            shift
+            ;;
+        -w|--windowed)
+            FULLSCREEN="0"
+            shift
+            ;;
+        -b|--borderless)
+            BORDERLESS="1"
+            shift
+            ;;
+        -f|--fps-limit)
+            if [[ $# -lt 2 ]]; then
+                FPS_LIMIT="162" # If no FPS limit specified, cap to 162 FPS for VRR headroom
+            elif [[ "$2" =~ ^[1-9][0-9]*$ ]]; then
+                FPS_LIMIT="$2"
+                shift
+            else
+                echo "joescope: --fps-limit must be a positive integer" >&2
+                exit 2
+            fi
+            shift
+            ;;
+        -c|--compat-32bit)
+            COMPAT_32BIT="1"
+            shift
+            ;;
+        --wayland)
+            USE_WAYLAND="1"
+            shift
+            ;;
+        --)
+            shift
+            ARGS+=("$@")
+            break
+            ;;
+        *)
+            ARGS+=("$@")
+            break
+            ;;
+    esac
+done
+
+if [ "$BORDERLESS" = "1" ] && [ "$FULLSCREEN" != "0" ]; then
+    echo "joescope: --borderless requires --windowed" >&2
+    exit 2
+fi
+
+# --- Hardware Auto-Detection ---
+if lspci | grep -i 'vga\|3d' | grep -iq 'nvidia'; then
+    GPU_TYPE="nvidia"
+elif lspci | grep -i 'vga\|3d' | grep -iq 'amd'; then
+    GPU_TYPE="amd"
+fi
+
+# --- Display Detection ---
+DISPLAY_SIZE="$(xdpyinfo 2>/dev/null | awk '/dimensions:/ { print $2; exit }')"
+if [[ "$DISPLAY_SIZE" =~ ^[0-9]+x[0-9]+$ ]]; then
+    OUTPUT_WIDTH="${DISPLAY_SIZE%x*}"
+    OUTPUT_HEIGHT="${DISPLAY_SIZE#*x}"
+else
+    OUTPUT_WIDTH="2560"
+    OUTPUT_HEIGHT="1440"
+fi
+
+LOW_WIDTH="$OUTPUT_WIDTH"
+LOW_HEIGHT="$OUTPUT_HEIGHT"
+if (( OUTPUT_WIDTH > 1920 || OUTPUT_HEIGHT > 1080 )); then
+    LOW_WIDTH="1920"
+    LOW_HEIGHT="1080"
+elif (( OUTPUT_WIDTH > 1280 || OUTPUT_HEIGHT > 720 )); then
+    LOW_WIDTH="1280"
+    LOW_HEIGHT="720"
+fi
+
+# --- Global Performance & Sync ---
+export DXVK_FRAME_RATE=0
+export DXVK_PRESENT_MODE=mailbox
+export DXVK_CONFIG="dxgi.syncInterval=0;dxgi.maxFrameRate=0"
+export vblank_mode=0
+export PROTON_FORCE_FPS_LIMIT=0
+export PROTON_USE_NTSYNC=1
+export WINE_USE_NTSYNC=1
+export PROTON_NO_WM_DECORATION=1
+export WINE_NO_WM_DECORATION=1
+export __GL_MaxFramesAllowed=1
+
+if [ "$USE_WAYLAND" = "1" ]; then
+    export WINEDLLOVERRIDES="winex11.drv=d;winewayland.drv=n"
+fi
+
+# --- MangoHud Config / App-side Limiter ---
+MANGOHUD_CONFIG_ITEMS=(font_size=24 cpu_stats gpu_stats fps frametime fps_limit="$FPS_LIMIT")
+if [ "$HUD_DISABLE" = "1" ]; then
+    MANGOHUD_CONFIG_ITEMS+=(no_display)
+fi
+
+export MANGOHUD_CONFIG="$(IFS=,; echo "${MANGOHUD_CONFIG_ITEMS[*]}")"
+
+# --- Gamescope (Resolution / Fullscreen / HUD Logic) ---
+GAMESCOPE_ARGS=( -W "$OUTPUT_WIDTH" -H "$OUTPUT_HEIGHT" --adaptive-sync )
+
+if [ "$FPS_LIMIT" != "0" ]; then
+    GAMESCOPE_ARGS+=( -r "$FPS_LIMIT" )
+fi
+
+if [ "$FULLSCREEN" = "1" ]; then
+    GAMESCOPE_ARGS+=( -f )
+fi
+
+if [ "$BORDERLESS" = "1" ]; then
+    GAMESCOPE_ARGS+=( -b )
+fi
+
+if [ "$LIMIT_RES" = "1" ] && { [ "$LOW_WIDTH" != "$OUTPUT_WIDTH" ] || [ "$LOW_HEIGHT" != "$OUTPUT_HEIGHT" ]; }; then
+    GAMESCOPE_ARGS+=( -w "$LOW_WIDTH" -h "$LOW_HEIGHT" )
+fi
+
+if [ "$USE_WAYLAND" = "1" ]; then
+    GAMESCOPE_ARGS+=( --expose-wayland )
+fi
+
+# GAMESCOPE_ARGS+=( --mangoapp )
+
+GAMESCOPE_ARGS+=( --immediate-flips -- )
+
+# --- GPU Specific Logic ---
+if [ "$GPU_TYPE" == "nvidia" ]; then
+    export PROTON_NVIDIA_LIBS=1
+    export PROTON_NVIDIA_NVOPTIX=1
+    export PROTON_LOCAL_SHADER_CACHE=1
+    export __NV_PRIME_RENDER_OFFLOAD=1
+    export __VK_LAYER_NV_optimus=NVIDIA_only
+    export __GLX_VENDOR_LIBRARY_NAME=nvidia
+
+    if [ "$COMPAT_32BIT" != "1" ]; then
+        export PROTON_NVIDIA_LIBS_NO_32BIT=1
+        export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json
+    fi
+elif [ "$GPU_TYPE" == "amd" ]; then
+    export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/radeon_icd.x86_64.json:/usr/share/vulkan/icd.d/radeon_icd.i686.json
+    export RADV_PERFTEST=gpl
+    export RADV_DEBUG=async_compute
+    export ENABLE_LAYER_MESA_ANTI_LAG=1
+fi
+
+# --- Launch Execution ---
+exec gamescope "${GAMESCOPE_ARGS[@]}" "${ARGS[@]}"

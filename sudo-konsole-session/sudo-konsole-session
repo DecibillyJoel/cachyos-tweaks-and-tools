@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+show_help() {
+  cat <<'EOF'
+Usage: sudo-konsole-session
+
+Starts an interactive shell in a Konsole tab after authenticating sudo once.
+The sudo ticket is kept alive while the shell is open and is invalidated when
+the shell exits.
+EOF
+}
+
+case "${1:-}" in
+  "" )
+    ;;
+  --help )
+    show_help
+    exit 0
+    ;;
+  * )
+    printf 'Unknown option: %s\n\n' "$1" >&2
+    show_help >&2
+    exit 2
+    ;;
+esac
+
+keepalive_pid=""
+child_status=0
+
+cleanup() {
+  if [[ -n "$keepalive_pid" ]] && kill -0 "$keepalive_pid" 2>/dev/null; then
+    kill "$keepalive_pid" 2>/dev/null || true
+    wait "$keepalive_pid" 2>/dev/null || true
+  fi
+
+  sudo -k >/dev/null 2>&1 || true
+}
+
+trap cleanup EXIT
+
+printf 'Authenticating sudo for this Konsole session...\n'
+sudo -v
+
+(
+  while sleep 60; do
+    sudo -n true >/dev/null 2>&1 || exit 0
+  done
+) &
+keepalive_pid="$!"
+
+printf '\nSudo is primed for this Konsole session.\n'
+printf 'Exit this shell to clear the sudo ticket.\n\n'
+
+"${SHELL:-/bin/bash}" -l || child_status=$?
+
+exit "$child_status"

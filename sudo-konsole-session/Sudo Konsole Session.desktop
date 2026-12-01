@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Sudo Konsole Session
+Comment=Open Konsole with sudo primed for this session
+Icon=utilities-terminal
+Exec=konsole --separate --hide-menubar -e sudo-konsole-session
+Terminal=false
+Categories=System;TerminalEmulator;Utility;

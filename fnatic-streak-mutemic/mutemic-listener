@@ -1,0 +1,168 @@
+#!/usr/bin/python3
+"""Toggle the Plasma microphone mute action when the Fnatic STREAK mute key is pressed.
+
+The mute key is not a keycode. It is bit 6 of byte 13 in HID report ID 3, on a
+vendor-defined usage page (0xff00) of the keyboard interface. The kernel declares
+that report as constant padding, so it emits no EV_KEY and no MSC_SCAN. udev and
+hwdb therefore cannot remap it. This daemon reads the hidraw node and invokes the
+Plasma shortcut over D-Bus instead.
+
+Only the interface whose report descriptor declares report ID 3 is watched. The
+second Fnatic interface carries report-ID-less 64-byte reports, where the first
+byte is data, not an ID. Reading it produced spurious toggles.
+"""
+
+import os
+import select
+import subprocess
+import sys
+import time
+
+HID_NAME = "Fnatic Gear Fnatic Gear STREAK"
+REPORT_ID = 0x03
+BYTE_INDEX = 13
+BIT_MASK = 0x40
+READ_SIZE = 64
+RESCAN_SECONDS = 2.0
+QDBUS_TIMEOUT = 5
+DBUS_COMMAND = [
+    "qdbus6",
+    "org.kde.kglobalaccel",
+    "/component/kmix",
+    "invokeShortcut",
+    "mic_mute",
+]
+
+
+def log(message):
+    """Write one line to stderr, which systemd sends to the journal."""
+    print(f"mutemic: {message}", file=sys.stderr, flush=True)
+
+
+def declared_report_ids(descriptor):
+    """Return the set of report IDs that a HID report descriptor declares."""
+    report_ids = set()
+    index = 0
+    total = len(descriptor)
+    while index < total:
+        prefix = descriptor[index]
+        if prefix == 0xFE:  # Long item: prefix, size, data.
+            if index + 1 >= total:
+                break
+            index += 2 + descriptor[index + 1]
+            continue
+        size = (0, 1, 2, 4)[prefix & 0x03]
+        item_type = (prefix >> 2) & 0x03
+        tag = prefix >> 4
+        if item_type == 1 and tag == 8:  # Global item, tag 8: Report ID.
+            value = int.from_bytes(descriptor[index + 1:index + 1 + size], "little")
+            report_ids.add(value)
+        index += 1 + size
+    return report_ids
+
+
+def find_node():
+    """Return the hidraw path whose descriptor declares report ID 3, or None."""
+    base = "/sys/class/hidraw"
+    try:
+        entries = sorted(os.listdir(base))
+    except OSError as exc:
+        log(f"cannot list {base}: {exc}")
+        return None
+
+    for entry in entries:
+        device = os.path.join(base, entry, "device")
+        try:
+            with open(os.path.join(device, "uevent"), encoding="utf-8", errors="replace") as handle:
+                if f"HID_NAME={HID_NAME}" not in handle.read():
+                    continue
+            with open(os.path.join(device, "report_descriptor"), "rb") as handle:
+                descriptor = handle.read()
+        except OSError as exc:
+            log(f"skip {entry}: {exc}")
+            continue
+
+        if REPORT_ID not in declared_report_ids(descriptor):
+            continue
+
+        node = f"/dev/{entry}"
+        if not os.path.exists(node):
+            log(f"skip {entry}: {node} is absent")
+            continue
+        return node
+
+    return None
+
+
+def toggle_mic_mute():
+    """Invoke the Plasma microphone mute shortcut."""
+    try:
+        subprocess.run(
+            DBUS_COMMAND,
+            check=False,
+            timeout=QDBUS_TIMEOUT,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        log(f"cannot invoke the shortcut: {exc}")
+
+
+def watch(node):
+    """Read report ID 3 until the node disappears, then return."""
+    try:
+        handle = os.open(node, os.O_RDONLY | os.O_NONBLOCK)
+    except OSError as exc:
+        log(f"cannot open {node}: {exc}")
+        return
+
+    pressed = False
+    try:
+        while True:
+            try:
+                readable, _, _ = select.select([handle], [], [], RESCAN_SECONDS)
+            except InterruptedError:
+                continue
+            if not readable:
+                continue
+
+            try:
+                report = os.read(handle, READ_SIZE)
+            except BlockingIOError:
+                continue
+            except OSError as exc:
+                log(f"read failed on {node}: {exc}")
+                return
+
+            if not report:
+                log(f"{node} closed")
+                return
+
+            if report[0] != REPORT_ID or len(report) <= BYTE_INDEX:
+                continue
+
+            active = bool(report[BYTE_INDEX] & BIT_MASK)
+            if active and not pressed:
+                toggle_mic_mute()
+            pressed = active
+    finally:
+        os.close(handle)
+
+
+def main():
+    log(f"waiting for {HID_NAME}")
+    while True:
+        node = find_node()
+        if node is None:
+            time.sleep(RESCAN_SECONDS)
+            continue
+        log(f"watching {node}")
+        watch(node)
+        time.sleep(RESCAN_SECONDS)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit(0)

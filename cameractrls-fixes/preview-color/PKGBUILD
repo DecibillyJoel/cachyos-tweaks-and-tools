@@ -1,0 +1,18 @@
+# Local repack of the distribution package: color fix plus preserved MIDI ABI fix.
+pkgname=cameractrls
+pkgver=0.6.10
+pkgrel=2.2
+pkgdesc='Camera controls for Linux (local preview color fix)'
+arch=('any')
+url='https://github.com/soyersoyer/cameractrls'
+license=('GPL-3.0-only')
+depends=('gtk4' 'libjpeg-turbo' 'python' 'python-gobject' 'sdl2' 'systemd')
+options=('!strip')
+source=('cameractrls-0.6.10-2-any.pkg.tar.zst' 'cameraview.py' 'cameraptzmidi.py')
+noextract=("${source[@]}")
+sha256sums=('53dffb251f71a4f70895763b20b6c3dda87ea8d474a5314dd72d74e25db9c375' 'b7dafe0471a7f46a9338e99076d99e95826256c7d8845996bd5b78651c532012' '31532da6d6931dec34895f7609bf122e561e2d0b3a656f6f4dae00962d739d0b')
+package() {
+    bsdtar -xf "$srcdir/cameractrls-0.6.10-2-any.pkg.tar.zst" -C "$pkgdir" usr
+    install -m755 "$srcdir/cameraview.py" "$pkgdir/usr/lib/python3.14/site-packages/CameraCtrls/cameraview.py"
+    install -m755 "$srcdir/cameraptzmidi.py" "$pkgdir/usr/lib/python3.14/site-packages/CameraCtrls/cameraptzmidi.py"
+}
