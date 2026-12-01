@@ -22,6 +22,35 @@ Small Linux utilities written for a CachyOS desktop. Each directory is an indepe
 - `runtime-pm-lock` → [README](runtime-pm-lock/README.md)
 - `joescope` → [README](joescope/README.md)
 
+## Pacman package
+
+`packaging/PKGBUILD` builds one package named `cachyos-tweaks-and-tools`. The package installs four scripts and one system unit: `joescope`, `sudo-konsole-session`, `mutemic-listener`, `cameractrls-restore-on-stream.py`, and `performance-runtime-pm.service`. It also installs the two user units, the Fnatic udev rule, and the Konsole desktop entry. `cameractrls-fixes/preview-color` stays out of the package, because it repacks an already built package.
+
+Build the package locally:
+
+```
+cd packaging
+makepkg -f --nodeps --noconfirm
+```
+
+Signed packages go to a pacman repository. Add the key first:
+
+```
+curl -fsSLO https://decibillyjoel.github.io/cachyos-tweaks-and-tools/pacman-key.asc
+sudo pacman-key --add pacman-key.asc
+sudo pacman-key --lsign-key EB3C5E35F44F96EB4BDDBA3FE8071BE27F785DE7
+```
+
+Then add the repository to `/etc/pacman.conf`:
+
+```
+[cachyos-tweaks-and-tools]
+SigLevel = Required DatabaseOptional
+Server = https://decibillyjoel.github.io/cachyos-tweaks-and-tools/x86_64
+```
+
+`performance-runtime-pm.service` hardcodes three PCI addresses from the author's machine. Check them with `lspci` before you enable the unit.
+
 ## Read before you install
 
 - `runtime-pm-lock` and `joescope` set values for this machine. Read the hardware notes in each README and change them for your own hardware.

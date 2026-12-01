@@ -3,8 +3,7 @@ Description=Fnatic Gear STREAK Mic Mute Listener
 After=pipewire.service
 
 [Service]
-# %h is the systemd specifier for the user's home directory
-ExecStart=%h/.local/bin/mutemic-listener
+ExecStart=/usr/bin/mutemic-listener
 Restart=always
 RestartSec=1
 

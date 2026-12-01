@@ -5,7 +5,7 @@ After=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/python3 -B %h/.local/bin/cameractrls-restore-on-stream.py
+ExecStart=/usr/bin/cameractrls-restore-on-stream.py
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=yes

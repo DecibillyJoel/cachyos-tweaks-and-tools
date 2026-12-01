@@ -1,0 +1,44 @@
+# Builds the tools from this repository. Bump pkgver together with the tag.
+pkgname=cachyos-tweaks-and-tools
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Small Linux utilities for a CachyOS desktop'
+arch=('any')
+url='https://github.com/DecibillyJoel/cachyos-tweaks-and-tools'
+license=('MIT')
+depends=('bash' 'python')
+optdepends=(
+  'konsole: for the Sudo Konsole Session launcher'
+  'cameractrls: for the restore-on-stream helper'
+)
+source=()
+sha256sums=()
+
+package() {
+  cd "$startdir/.."
+
+  install -Dm755 joescope/joescope "$pkgdir/usr/bin/joescope"
+
+  install -Dm755 sudo-konsole-session/sudo-konsole-session \
+    "$pkgdir/usr/bin/sudo-konsole-session"
+  install -Dm644 "sudo-konsole-session/Sudo Konsole Session.desktop" \
+    "$pkgdir/usr/share/applications/sudo-konsole-session.desktop"
+
+  install -Dm755 fnatic-streak-mutemic/mutemic-listener \
+    "$pkgdir/usr/bin/mutemic-listener"
+  install -Dm644 fnatic-streak-mutemic/mutemic.service \
+    "$pkgdir/usr/lib/systemd/user/mutemic.service"
+  install -Dm644 fnatic-streak-mutemic/61-fnatic-hid.rules \
+    "$pkgdir/usr/lib/udev/rules.d/61-fnatic-hid.rules"
+
+  install -Dm755 cameractrls-fixes/restore-on-stream/cameractrls-restore-on-stream.py \
+    "$pkgdir/usr/bin/cameractrls-restore-on-stream.py"
+  install -Dm644 cameractrls-fixes/restore-on-stream/cameractrls-restore-on-stream.service \
+    "$pkgdir/usr/lib/systemd/user/cameractrls-restore-on-stream.service"
+
+  install -Dm644 runtime-pm-lock/performance-runtime-pm.service \
+    "$pkgdir/usr/lib/systemd/system/performance-runtime-pm.service"
+
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}
