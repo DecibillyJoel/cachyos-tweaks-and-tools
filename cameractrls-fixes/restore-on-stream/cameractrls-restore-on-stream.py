@@ -10,7 +10,7 @@ import logging
 import os
 from pathlib import Path
 import stat
-import subprocess
+import subprocess  # nosec B404: runs the fixed /usr/bin/cameractrls binary with an argument list
 import time
 
 
@@ -79,7 +79,7 @@ class StreamTrigger:
 def restore_preset(device):
     logging.info('Reloading full Preset 1 for %s', device.name)
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603: arguments are a fixed list and one device path
             ['/usr/bin/cameractrls', '-d', str(device), '-c', 'preset=load_1'],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
