@@ -157,7 +157,8 @@ if [ "$HUD_DISABLE" = "1" ]; then
     MANGOHUD_CONFIG_ITEMS+=(no_display)
 fi
 
-export MANGOHUD_CONFIG="$(IFS=,; echo "${MANGOHUD_CONFIG_ITEMS[*]}")"
+MANGOHUD_CONFIG="$(printf '%s,' "${MANGOHUD_CONFIG_ITEMS[@]}")"
+export MANGOHUD_CONFIG="${MANGOHUD_CONFIG%,}"
 
 # --- Gamescope (Resolution / Fullscreen / HUD Logic) ---
 GAMESCOPE_ARGS=( --adaptive-sync )
